@@ -1,0 +1,752 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Session Log — Music Project Archive</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@600;700;800&family=IBM+Plex+Mono:wght@400;500;600&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg: #14120F;
+    --surface: #1E1B16;
+    --surface-2: #262219;
+    --hairline: #37311F;
+    --text: #EDE7DB;
+    --text-dim: #9C9483;
+    --text-faint: #66604F;
+    --amber: #E4A63C;
+    --amber-dim: #7A6230;
+    --teal: #4FA592;
+    --teal-dim: #2E5F55;
+    --red: #D4574A;
+    --radius: 3px;
+  }
+  *{box-sizing:border-box; margin:0; padding:0;}
+  body{
+    background: var(--bg);
+    background-image:
+      radial-gradient(circle at 15% 0%, rgba(228,166,60,0.05), transparent 40%),
+      radial-gradient(circle at 85% 100%, rgba(79,165,146,0.05), transparent 40%);
+    color: var(--text);
+    font-family: 'Inter', sans-serif;
+    min-height: 100vh;
+    padding-bottom: 80px;
+  }
+  ::selection{ background: var(--amber-dim); color: var(--text); }
+
+  .display{ font-family:'Big Shoulders Display', sans-serif; font-weight:700; letter-spacing:0.01em; text-transform:uppercase; }
+  .mono{ font-family:'IBM Plex Mono', monospace; }
+
+  /* ===== Header ===== */
+  header{
+    border-bottom: 1px solid var(--hairline);
+    padding: 22px 28px 18px;
+    position: sticky; top:0; z-index: 20;
+    background: rgba(20,18,15,0.92);
+    backdrop-filter: blur(8px);
+  }
+  .header-top{ display:flex; align-items:baseline; justify-content:space-between; flex-wrap:wrap; gap:10px; }
+  .brand{ display:flex; align-items:center; gap:12px; }
+  .brand .reel{
+    width:34px; height:34px; border-radius:50%;
+    border: 2px solid var(--amber);
+    position:relative;
+    flex-shrink:0;
+  }
+  .brand .reel::before{
+    content:''; position:absolute; inset:9px;
+    border-radius:50%; border:2px solid var(--amber-dim);
+  }
+  .brand h1{ font-size: 26px; letter-spacing:0.04em; }
+  .brand .sub{ color:var(--text-dim); font-size:11px; letter-spacing:0.12em; text-transform:uppercase; margin-top:1px;}
+
+  nav{ display:flex; gap:4px; margin-top:18px; }
+  nav button{
+    background:none; border:1px solid transparent; color:var(--text-dim);
+    font-family:'IBM Plex Mono', monospace; font-size:12px; letter-spacing:0.06em; text-transform:uppercase;
+    padding:8px 14px; border-radius:var(--radius); cursor:pointer; transition: all .15s;
+  }
+  nav button:hover{ color:var(--text); }
+  nav button.active{ color:var(--bg); background:var(--amber); font-weight:600; }
+
+  /* ===== Layout ===== */
+  main{ max-width: 980px; margin: 0 auto; padding: 28px; }
+  .view{ display:none; }
+  .view.active{ display:block; }
+
+  /* ===== Dashboard meters ===== */
+  .meters{ display:grid; grid-template-columns: repeat(auto-fit, minmax(200px,1fr)); gap:14px; margin-bottom: 28px; }
+  .meter{
+    background: var(--surface); border:1px solid var(--hairline); border-radius: var(--radius);
+    padding: 18px 20px; position:relative; overflow:hidden;
+  }
+  .meter::after{
+    content:''; position:absolute; left:0; bottom:0; height:3px; width:100%;
+    background: linear-gradient(90deg, var(--teal), var(--amber));
+    opacity:0.7;
+  }
+  .meter .label{ font-family:'IBM Plex Mono',monospace; font-size:10px; letter-spacing:0.14em; text-transform:uppercase; color:var(--text-dim); margin-bottom:8px; }
+  .meter .value{ font-family:'IBM Plex Mono',monospace; font-size: 30px; font-weight:600; color:var(--amber); font-variant-numeric: tabular-nums; }
+  .meter .value.teal{ color:var(--teal); }
+
+  /* ===== Toolbar ===== */
+  .toolbar{ display:flex; gap:10px; flex-wrap:wrap; align-items:center; margin-bottom: 18px; }
+  .search-wrap{ flex:1; min-width:200px; position:relative; }
+  input, select, textarea{
+    background: var(--surface); border:1px solid var(--hairline); color:var(--text);
+    font-family:'Inter',sans-serif; font-size:13px; padding:10px 12px; border-radius:var(--radius);
+    width:100%; outline:none; transition: border-color .15s;
+  }
+  input:focus, select:focus, textarea:focus{ border-color: var(--amber); }
+  .search-wrap input{ padding-left:32px; }
+  .search-wrap::before{
+    content:'⌕'; position:absolute; left:11px; top:50%; transform:translateY(-50%);
+    color:var(--text-faint); font-size:15px;
+  }
+  .filter-toggle, .btn{
+    font-family:'IBM Plex Mono',monospace; font-size:12px; letter-spacing:0.04em;
+    border:1px solid var(--hairline); background:var(--surface); color:var(--text-dim);
+    padding:10px 14px; border-radius:var(--radius); cursor:pointer; white-space:nowrap; transition: all .15s;
+  }
+  .filter-toggle:hover, .btn:hover{ border-color: var(--text-dim); color:var(--text); }
+  .btn-primary{ background: var(--amber); color: var(--bg); border-color:var(--amber); font-weight:600; }
+  .btn-primary:hover{ background:#f0b455; color:var(--bg); border-color:#f0b455; }
+
+  .filters-panel{
+    display:none; background:var(--surface); border:1px solid var(--hairline); border-radius:var(--radius);
+    padding:16px; margin-bottom:18px; gap:12px; grid-template-columns: repeat(auto-fit,minmax(150px,1fr));
+  }
+  .filters-panel.open{ display:grid; }
+  .field-label{ font-family:'IBM Plex Mono',monospace; font-size:10px; letter-spacing:0.1em; text-transform:uppercase; color:var(--text-dim); margin-bottom:6px; display:block; }
+
+  /* ===== Session cards ===== */
+  .session-list{ display:flex; flex-direction:column; gap:10px; }
+  .session-card{
+    background: var(--surface); border:1px solid var(--hairline); border-radius:var(--radius);
+    padding:16px 18px; cursor:pointer; transition: border-color .15s, transform .1s;
+    display:grid; grid-template-columns: 56px 1fr auto; gap:16px; align-items:center;
+  }
+  .session-card:hover{ border-color: var(--amber-dim); }
+  .session-card:active{ transform: scale(0.997); }
+  .counter{
+    font-family:'IBM Plex Mono',monospace; font-size:11px; color:var(--text-faint);
+    border-right: 1px solid var(--hairline); padding-right:14px; text-align:right;
+  }
+  .session-main .title{ font-family:'Big Shoulders Display',sans-serif; font-weight:700; font-size:19px; letter-spacing:0.01em; }
+  .session-main .org{ color:var(--text-dim); font-size:12.5px; margin-top:2px; }
+  .session-main .tags{ display:flex; gap:8px; margin-top:8px; flex-wrap:wrap; }
+  .tag{ font-family:'IBM Plex Mono',monospace; font-size:10.5px; color:var(--text-dim); border:1px solid var(--hairline); padding:2px 7px; border-radius:2px; }
+  .session-right{ text-align:right; }
+  .session-right .amount{ font-family:'IBM Plex Mono',monospace; color:var(--teal); font-size:16px; font-weight:600; }
+  .session-right .date{ color:var(--text-faint); font-size:11.5px; margin-top:4px; font-family:'IBM Plex Mono',monospace; }
+
+  .empty-state{
+    text-align:center; padding: 60px 20px; color:var(--text-dim);
+    border:1px dashed var(--hairline); border-radius:var(--radius);
+  }
+  .empty-state .display{ font-size:20px; color:var(--text-dim); margin-bottom:8px; }
+
+  /* ===== Contacts ===== */
+  .contact-list{ display:grid; grid-template-columns: repeat(auto-fill, minmax(220px,1fr)); gap:12px; }
+  .contact-card{ background:var(--surface); border:1px solid var(--hairline); border-radius:var(--radius); padding:14px 16px; cursor:pointer; }
+  .contact-card:hover{ border-color: var(--teal-dim); }
+  .contact-card .name{ font-family:'Big Shoulders Display',sans-serif; font-size:17px; font-weight:700; }
+  .contact-card .role{ color:var(--teal); font-size:11px; font-family:'IBM Plex Mono',monospace; margin-top:2px; text-transform:uppercase; letter-spacing:0.06em; }
+  .contact-card .detail{ color:var(--text-dim); font-size:12px; margin-top:8px; }
+
+  /* ===== Modal ===== */
+  .overlay{
+    display:none; position:fixed; inset:0; background:rgba(10,9,7,0.75);
+    align-items:flex-start; justify-content:center; z-index:100; padding: 40px 16px; overflow-y:auto;
+  }
+  .overlay.open{ display:flex; }
+  .modal{
+    background: var(--surface-2); border:1px solid var(--hairline); border-radius:var(--radius);
+    width:100%; max-width:560px; padding:26px 28px 28px;
+  }
+  .modal h2{ font-family:'Big Shoulders Display',sans-serif; font-size:22px; margin-bottom:18px; text-transform:uppercase; }
+  .form-row{ margin-bottom:14px; }
+  .form-row.two{ display:grid; grid-template-columns:1fr 1fr; gap:12px; }
+  label{ display:block; font-family:'IBM Plex Mono',monospace; font-size:10.5px; letter-spacing:0.08em; text-transform:uppercase; color:var(--text-dim); margin-bottom:6px; }
+  .modal-actions{ display:flex; justify-content:space-between; margin-top:22px; gap:10px; }
+  .modal-actions .right{ display:flex; gap:8px; }
+  .link-row{ display:flex; gap:8px; margin-bottom:8px; }
+  .link-row input{ flex:1; }
+  .link-row select{ width:120px; flex-shrink:0; }
+
+  /* ===== Settings ===== */
+  .settings-box{ background:var(--surface); border:1px solid var(--hairline); border-radius:var(--radius); padding:22px; max-width:560px; }
+  .settings-box p{ color:var(--text-dim); font-size:13px; line-height:1.6; margin-bottom:14px; }
+  .status-dot{ display:inline-block; width:8px; height:8px; border-radius:50%; margin-right:6px; background:var(--text-faint); }
+  .status-dot.ok{ background: var(--teal); }
+  .status-dot.err{ background: var(--red); }
+  .status-line{ font-family:'IBM Plex Mono',monospace; font-size:12px; color:var(--text-dim); margin-top:10px; }
+
+  .loading-row{ text-align:center; padding:30px; color:var(--text-faint); font-family:'IBM Plex Mono',monospace; font-size:12px; }
+  .toast{
+    position:fixed; bottom:24px; left:50%; transform:translateX(-50%) translateY(20px);
+    background: var(--surface-2); border:1px solid var(--hairline); color:var(--text);
+    padding:12px 18px; border-radius:var(--radius); font-size:13px; opacity:0; transition: all .25s; z-index:200;
+    font-family:'IBM Plex Mono',monospace;
+  }
+  .toast.show{ opacity:1; transform:translateX(-50%) translateY(0); }
+  .toast.err{ border-color: var(--red); color: #f0a89f; }
+
+  @media (max-width:600px){
+    .session-card{ grid-template-columns: 1fr; gap:8px; }
+    .counter{ border-right:none; text-align:left; padding-right:0; }
+    .session-right{ text-align:left; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="header-top">
+    <div class="brand">
+      <div class="reel"></div>
+      <div>
+        <h1 class="display">Session Log</h1>
+        <div class="sub">Completed Work Archive</div>
+      </div>
+    </div>
+  </div>
+  <nav>
+    <button class="tab-btn active" data-view="dashboard">Dashboard</button>
+    <button class="tab-btn" data-view="contacts">Contacts</button>
+    <button class="tab-btn" data-view="settings">Settings</button>
+  </nav>
+</header>
+
+<main>
+
+  <!-- DASHBOARD / SESSIONS -->
+  <section id="view-dashboard" class="view active">
+    <div class="meters">
+      <div class="meter">
+        <div class="label">Total Earned</div>
+        <div class="value" id="stat-earned">$0</div>
+      </div>
+      <div class="meter">
+        <div class="label">Sessions Completed</div>
+        <div class="value teal" id="stat-count">0</div>
+      </div>
+    </div>
+
+    <div class="toolbar">
+      <div class="search-wrap">
+        <input type="text" id="search-input" placeholder="Search project, client, or contact...">
+      </div>
+      <button class="filter-toggle" id="filter-toggle">Filters</button>
+      <button class="btn btn-primary" id="new-session-btn">+ New Session</button>
+    </div>
+
+    <div class="filters-panel" id="filters-panel">
+      <div>
+        <span class="field-label">From Date</span>
+        <input type="date" id="filter-date-from">
+      </div>
+      <div>
+        <span class="field-label">To Date</span>
+        <input type="date" id="filter-date-to">
+      </div>
+      <div>
+        <span class="field-label">Min Amount</span>
+        <input type="number" id="filter-amount-min" placeholder="0">
+      </div>
+      <div>
+        <span class="field-label">Max Amount</span>
+        <input type="number" id="filter-amount-max" placeholder="No limit">
+      </div>
+      <div>
+        <span class="field-label">Sort By</span>
+        <select id="sort-select">
+          <option value="date-desc">Date (Newest)</option>
+          <option value="date-asc">Date (Oldest)</option>
+          <option value="amount-desc">Amount (High-Low)</option>
+          <option value="amount-asc">Amount (Low-High)</option>
+          <option value="name-asc">Project Name (A-Z)</option>
+        </select>
+      </div>
+    </div>
+
+    <div id="session-list" class="session-list">
+      <div class="loading-row">— connect a sheet in Settings to load sessions —</div>
+    </div>
+  </section>
+
+  <!-- CONTACTS -->
+  <section id="view-contacts" class="view">
+    <div class="toolbar">
+      <div class="search-wrap">
+        <input type="text" id="contact-search-input" placeholder="Search contacts...">
+      </div>
+      <button class="btn btn-primary" id="new-contact-btn">+ New Contact</button>
+    </div>
+    <div id="contact-list" class="contact-list">
+      <div class="loading-row">— connect a sheet in Settings to load contacts —</div>
+    </div>
+  </section>
+
+  <!-- SETTINGS -->
+  <section id="view-settings" class="view">
+    <div class="settings-box">
+      <h2 class="display" style="font-size:18px; margin-bottom:12px;">Sheet Connection</h2>
+      <p>Paste the Web App URL from your deployed Google Apps Script. See SETUP_INSTRUCTIONS.md for how to create it. Your data lives entirely in your own Google Sheet — this app is just the interface.</p>
+      <label>Apps Script Web App URL</label>
+      <input type="text" id="script-url-input" placeholder="https://script.google.com/macros/s/.../exec">
+      <div style="margin-top:14px; display:flex; gap:8px;">
+        <button class="btn btn-primary" id="save-url-btn">Save & Connect</button>
+        <button class="btn" id="test-url-btn">Test Connection</button>
+      </div>
+      <div class="status-line" id="connection-status"><span class="status-dot"></span>Not connected</div>
+    </div>
+  </section>
+
+</main>
+
+<!-- SESSION MODAL -->
+<div class="overlay" id="session-overlay">
+  <div class="modal">
+    <h2 id="session-modal-title">New Session</h2>
+    <input type="hidden" id="session-id">
+    <div class="form-row">
+      <label>Project / Song Name</label>
+      <input type="text" id="f-project-name" placeholder="e.g. Midnight Drive (Master)">
+    </div>
+    <div class="form-row two">
+      <div>
+        <label>Client / Org Name</label>
+        <input type="text" id="f-org-name" placeholder="e.g. Northline Records">
+      </div>
+      <div>
+        <label>Contact Person</label>
+        <select id="f-contact-select"><option value="">— none —</option></select>
+      </div>
+    </div>
+    <div class="form-row two">
+      <div>
+        <label>Completion Date</label>
+        <input type="date" id="f-date">
+      </div>
+      <div>
+        <label>Amount Earned ($)</label>
+        <input type="number" id="f-amount" placeholder="0.00" step="0.01">
+      </div>
+    </div>
+    <div class="form-row">
+      <label>Links</label>
+      <div id="link-rows"></div>
+      <button type="button" class="btn" id="add-link-row" style="margin-top:4px;">+ Add Link</button>
+    </div>
+    <div class="form-row">
+      <label>Notes</label>
+      <textarea id="f-notes" rows="3" placeholder="Anything worth remembering about this session..."></textarea>
+    </div>
+    <div class="modal-actions">
+      <button class="btn" id="delete-session-btn" style="border-color:var(--red); color:var(--red); display:none;">Delete</button>
+      <div class="right">
+        <button class="btn" id="cancel-session-btn">Cancel</button>
+        <button class="btn btn-primary" id="save-session-btn">Save Session</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- CONTACT MODAL -->
+<div class="overlay" id="contact-overlay">
+  <div class="modal">
+    <h2 id="contact-modal-title">New Contact</h2>
+    <input type="hidden" id="contact-id">
+    <div class="form-row">
+      <label>Name</label>
+      <input type="text" id="c-name" placeholder="e.g. Jamie Ortiz">
+    </div>
+    <div class="form-row two">
+      <div>
+        <label>Role</label>
+        <input type="text" id="c-role" placeholder="e.g. A&R, Manager">
+      </div>
+      <div>
+        <label>Phone</label>
+        <input type="text" id="c-phone" placeholder="(555) 555-5555">
+      </div>
+    </div>
+    <div class="form-row">
+      <label>Email</label>
+      <input type="email" id="c-email" placeholder="jamie@label.com">
+    </div>
+    <div class="modal-actions">
+      <button class="btn" id="delete-contact-btn" style="border-color:var(--red); color:var(--red); display:none;">Delete</button>
+      <div class="right">
+        <button class="btn" id="cancel-contact-btn">Cancel</button>
+        <button class="btn btn-primary" id="save-contact-btn">Save Contact</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+(function(){
+  let SCRIPT_URL = localStorage.getItem('sessionlog_script_url') || '';
+  let jobs = [];
+  let contacts = [];
+  let linkRowCount = 0;
+
+  const $ = (id) => document.getElementById(id);
+
+  // ---------- Tabs ----------
+  document.querySelectorAll('.tab-btn').forEach(btn=>{
+    btn.addEventListener('click', ()=>{
+      document.querySelectorAll('.tab-btn').forEach(b=>b.classList.remove('active'));
+      document.querySelectorAll('.view').forEach(v=>v.classList.remove('active'));
+      btn.classList.add('active');
+      $('view-'+btn.dataset.view).classList.add('active');
+    });
+  });
+
+  // ---------- Toast ----------
+  function toast(msg, isErr){
+    const t = $('toast');
+    t.textContent = msg;
+    t.className = 'toast show' + (isErr ? ' err' : '');
+    setTimeout(()=> t.className='toast', 2600);
+  }
+
+  // ---------- API ----------
+  async function apiGet(action){
+    if(!SCRIPT_URL) throw new Error('No script URL configured');
+    const res = await fetch(SCRIPT_URL + '?action=' + action);
+    const data = await res.json();
+    if(data.error) throw new Error(data.error);
+    return data;
+  }
+  async function apiPost(payload){
+    if(!SCRIPT_URL) throw new Error('No script URL configured');
+    const res = await fetch(SCRIPT_URL, {
+      method:'POST',
+      headers:{'Content-Type':'text/plain;charset=utf-8'},
+      body: JSON.stringify(payload)
+    });
+    const data = await res.json();
+    if(data.error) throw new Error(data.error);
+    return data;
+  }
+
+  async function loadAll(){
+    if(!SCRIPT_URL){
+      setConnStatus(false, 'Not connected — add your Script URL in Settings');
+      return;
+    }
+    try{
+      $('session-list').innerHTML = '<div class="loading-row">loading sessions...</div>';
+      $('contact-list').innerHTML = '<div class="loading-row">loading contacts...</div>';
+      const data = await apiGet('list');
+      jobs = data.jobs || [];
+      contacts = data.contacts || [];
+      setConnStatus(true, 'Connected — ' + jobs.length + ' session(s), ' + contacts.length + ' contact(s)');
+      renderStats();
+      renderSessions();
+      renderContacts();
+      populateContactSelect();
+    }catch(err){
+      setConnStatus(false, 'Connection error: ' + err.message);
+      $('session-list').innerHTML = '<div class="empty-state"><div class="display">Can not reach your sheet</div>Check the Script URL in Settings.</div>';
+      $('contact-list').innerHTML = '';
+    }
+  }
+
+  function setConnStatus(ok, msg){
+    const el = $('connection-status');
+    el.innerHTML = '<span class="status-dot ' + (ok?'ok':(SCRIPT_URL?'err':'')) + '"></span>' + msg;
+  }
+
+  // ---------- Stats ----------
+  function renderStats(){
+    const total = jobs.reduce((s,j)=> s + (parseFloat(j.amount)||0), 0);
+    $('stat-earned').textContent = '$' + total.toLocaleString(undefined,{maximumFractionDigits:0});
+    $('stat-count').textContent = jobs.length;
+  }
+
+  // ---------- Sessions ----------
+  function getFilteredJobs(){
+    let list = [...jobs];
+    const q = $('search-input').value.trim().toLowerCase();
+    if(q){
+      list = list.filter(j=>{
+        const contact = contacts.find(c=>c.id===j.contactId);
+        return (j.projectName||'').toLowerCase().includes(q)
+          || (j.orgName||'').toLowerCase().includes(q)
+          || (contact && contact.name.toLowerCase().includes(q));
+      });
+    }
+    const dFrom = $('filter-date-from').value;
+    const dTo = $('filter-date-to').value;
+    if(dFrom) list = list.filter(j=> j.date >= dFrom);
+    if(dTo) list = list.filter(j=> j.date <= dTo);
+    const aMin = parseFloat($('filter-amount-min').value);
+    const aMax = parseFloat($('filter-amount-max').value);
+    if(!isNaN(aMin)) list = list.filter(j=> (parseFloat(j.amount)||0) >= aMin);
+    if(!isNaN(aMax)) list = list.filter(j=> (parseFloat(j.amount)||0) <= aMax);
+
+    const sort = $('sort-select').value;
+    list.sort((a,b)=>{
+      if(sort==='date-desc') return (b.date||'').localeCompare(a.date||'');
+      if(sort==='date-asc') return (a.date||'').localeCompare(b.date||'');
+      if(sort==='amount-desc') return (parseFloat(b.amount)||0)-(parseFloat(a.amount)||0);
+      if(sort==='amount-asc') return (parseFloat(a.amount)||0)-(parseFloat(b.amount)||0);
+      if(sort==='name-asc') return (a.projectName||'').localeCompare(b.projectName||'');
+      return 0;
+    });
+    return list;
+  }
+
+  function renderSessions(){
+    const list = getFilteredJobs();
+    const container = $('session-list');
+    if(list.length===0){
+      container.innerHTML = '<div class="empty-state"><div class="display">No sessions yet</div>Log your first completed project to start the archive.</div>';
+      return;
+    }
+    container.innerHTML = list.map((j, idx)=>{
+      const contact = contacts.find(c=>c.id===j.contactId);
+      const num = String(jobs.length - jobs.findIndex(x=>x.id===j.id)).padStart(3,'0');
+      const links = [];
+      if(j.driveLink) links.push('<span class="tag">Drive</span>');
+      if(j.spotifyLink) links.push('<span class="tag">Spotify</span>');
+      if(j.youtubeLink) links.push('<span class="tag">YouTube</span>');
+      return '<div class="session-card" data-id="'+j.id+'">'
+        + '<div class="counter">#'+num+'</div>'
+        + '<div class="session-main">'
+          + '<div class="title">'+escapeHtml(j.projectName||'Untitled')+'</div>'
+          + '<div class="org">'+escapeHtml(j.orgName||'')+(contact? ' · '+escapeHtml(contact.name):'')+'</div>'
+          + (links.length ? '<div class="tags">'+links.join('')+'</div>' : '')
+        + '</div>'
+        + '<div class="session-right">'
+          + '<div class="amount">$'+(parseFloat(j.amount)||0).toLocaleString(undefined,{maximumFractionDigits:0})+'</div>'
+          + '<div class="date">'+(j.date||'')+'</div>'
+        + '</div>'
+      + '</div>';
+    }).join('');
+    container.querySelectorAll('.session-card').forEach(card=>{
+      card.addEventListener('click', ()=> openSessionModal(card.dataset.id));
+    });
+  }
+
+  function escapeHtml(s){
+    return String(s).replace(/[&<>"']/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  }
+
+  $('search-input').addEventListener('input', renderSessions);
+  $('filter-date-from').addEventListener('change', renderSessions);
+  $('filter-date-to').addEventListener('change', renderSessions);
+  $('filter-amount-min').addEventListener('input', renderSessions);
+  $('filter-amount-max').addEventListener('input', renderSessions);
+  $('sort-select').addEventListener('change', renderSessions);
+  $('filter-toggle').addEventListener('click', ()=> $('filters-panel').classList.toggle('open'));
+
+  // ---------- Session Modal ----------
+  function populateContactSelect(){
+    const sel = $('f-contact-select');
+    sel.innerHTML = '<option value="">— none —</option>' +
+      contacts.map(c=>'<option value="'+c.id+'">'+escapeHtml(c.name)+'</option>').join('');
+  }
+
+  function addLinkRow(type, url){
+    linkRowCount++;
+    const id = 'link-'+linkRowCount;
+    const row = document.createElement('div');
+    row.className = 'link-row';
+    row.id = id;
+    row.innerHTML = '<select class="link-type">'
+      + '<option value="drive"'+(type==='drive'?' selected':'')+'>Drive</option>'
+      + '<option value="spotify"'+(type==='spotify'?' selected':'')+'>Spotify</option>'
+      + '<option value="youtube"'+(type==='youtube'?' selected':'')+'>YouTube</option>'
+      + '</select>'
+      + '<input type="text" class="link-url" placeholder="https://..." value="'+(url?escapeHtml(url):'')+'">'
+      + '<button type="button" class="btn" onclick="document.getElementById(\''+id+'\').remove()">×</button>';
+    $('link-rows').appendChild(row);
+  }
+  $('add-link-row').addEventListener('click', ()=> addLinkRow());
+
+  function openSessionModal(id){
+    $('link-rows').innerHTML = '';
+    if(id){
+      const j = jobs.find(x=>x.id===id);
+      $('session-modal-title').textContent = 'Edit Session';
+      $('session-id').value = j.id;
+      $('f-project-name').value = j.projectName||'';
+      $('f-org-name').value = j.orgName||'';
+      $('f-contact-select').value = j.contactId||'';
+      $('f-date').value = j.date||'';
+      $('f-amount').value = j.amount||'';
+      $('f-notes').value = j.notes||'';
+      if(j.driveLink) addLinkRow('drive', j.driveLink);
+      if(j.spotifyLink) addLinkRow('spotify', j.spotifyLink);
+      if(j.youtubeLink) addLinkRow('youtube', j.youtubeLink);
+      $('delete-session-btn').style.display = 'inline-block';
+    } else {
+      $('session-modal-title').textContent = 'New Session';
+      $('session-id').value = '';
+      $('f-project-name').value = '';
+      $('f-org-name').value = '';
+      $('f-contact-select').value = '';
+      $('f-date').value = new Date().toISOString().slice(0,10);
+      $('f-amount').value = '';
+      $('f-notes').value = '';
+      $('delete-session-btn').style.display = 'none';
+    }
+    $('session-overlay').classList.add('open');
+  }
+  $('new-session-btn').addEventListener('click', ()=> openSessionModal(null));
+  $('cancel-session-btn').addEventListener('click', ()=> $('session-overlay').classList.remove('open'));
+
+  $('save-session-btn').addEventListener('click', async ()=>{
+    const links = {driveLink:'', spotifyLink:'', youtubeLink:''};
+    document.querySelectorAll('#link-rows .link-row').forEach(row=>{
+      const type = row.querySelector('.link-type').value;
+      const url = row.querySelector('.link-url').value.trim();
+      if(!url) return;
+      if(type==='drive') links.driveLink = url;
+      if(type==='spotify') links.spotifyLink = url;
+      if(type==='youtube') links.youtubeLink = url;
+    });
+    const job = {
+      id: $('session-id').value || null,
+      projectName: $('f-project-name').value.trim(),
+      orgName: $('f-org-name').value.trim(),
+      contactId: $('f-contact-select').value,
+      date: $('f-date').value,
+      amount: $('f-amount').value,
+      notes: $('f-notes').value.trim(),
+      ...links
+    };
+    if(!job.projectName){ toast('Project name is required', true); return; }
+    try{
+      await apiPost({action: job.id ? 'updateJob' : 'addJob', job});
+      toast(job.id ? 'Session updated' : 'Session logged');
+      $('session-overlay').classList.remove('open');
+      await loadAll();
+    }catch(err){ toast('Save failed: '+err.message, true); }
+  });
+
+  $('delete-session-btn').addEventListener('click', async ()=>{
+    const id = $('session-id').value;
+    if(!id) return;
+    if(!confirm('Delete this session? This cannot be undone.')) return;
+    try{
+      await apiPost({action:'deleteJob', id});
+      toast('Session deleted');
+      $('session-overlay').classList.remove('open');
+      await loadAll();
+    }catch(err){ toast('Delete failed: '+err.message, true); }
+  });
+
+  // ---------- Contacts ----------
+  function renderContacts(){
+    const q = $('contact-search-input').value.trim().toLowerCase();
+    let list = contacts;
+    if(q) list = list.filter(c=> (c.name||'').toLowerCase().includes(q) || (c.role||'').toLowerCase().includes(q));
+    const container = $('contact-list');
+    if(list.length===0){
+      container.innerHTML = '<div class="empty-state"><div class="display">No contacts yet</div>Add people you work with to link them to sessions.</div>';
+      return;
+    }
+    container.innerHTML = list.map(c=>
+      '<div class="contact-card" data-id="'+c.id+'">'
+      + '<div class="name">'+escapeHtml(c.name)+'</div>'
+      + (c.role? '<div class="role">'+escapeHtml(c.role)+'</div>' : '')
+      + (c.email? '<div class="detail">'+escapeHtml(c.email)+'</div>' : '')
+      + (c.phone? '<div class="detail">'+escapeHtml(c.phone)+'</div>' : '')
+      + '</div>'
+    ).join('');
+    container.querySelectorAll('.contact-card').forEach(card=>{
+      card.addEventListener('click', ()=> openContactModal(card.dataset.id));
+    });
+  }
+  $('contact-search-input').addEventListener('input', renderContacts);
+
+  function openContactModal(id){
+    if(id){
+      const c = contacts.find(x=>x.id===id);
+      $('contact-modal-title').textContent = 'Edit Contact';
+      $('contact-id').value = c.id;
+      $('c-name').value = c.name||'';
+      $('c-role').value = c.role||'';
+      $('c-phone').value = c.phone||'';
+      $('c-email').value = c.email||'';
+      $('delete-contact-btn').style.display = 'inline-block';
+    } else {
+      $('contact-modal-title').textContent = 'New Contact';
+      $('contact-id').value = '';
+      $('c-name').value = '';
+      $('c-role').value = '';
+      $('c-phone').value = '';
+      $('c-email').value = '';
+      $('delete-contact-btn').style.display = 'none';
+    }
+    $('contact-overlay').classList.add('open');
+  }
+  $('new-contact-btn').addEventListener('click', ()=> openContactModal(null));
+  $('cancel-contact-btn').addEventListener('click', ()=> $('contact-overlay').classList.remove('open'));
+
+  $('save-contact-btn').addEventListener('click', async ()=>{
+    const contact = {
+      id: $('contact-id').value || null,
+      name: $('c-name').value.trim(),
+      role: $('c-role').value.trim(),
+      phone: $('c-phone').value.trim(),
+      email: $('c-email').value.trim(),
+    };
+    if(!contact.name){ toast('Name is required', true); return; }
+    try{
+      await apiPost({action: contact.id ? 'updateContact' : 'addContact', contact});
+      toast(contact.id ? 'Contact updated' : 'Contact added');
+      $('contact-overlay').classList.remove('open');
+      await loadAll();
+    }catch(err){ toast('Save failed: '+err.message, true); }
+  });
+
+  $('delete-contact-btn').addEventListener('click', async ()=>{
+    const id = $('contact-id').value;
+    if(!id) return;
+    if(!confirm('Delete this contact? Sessions linked to them will keep the raw ID but lose the name lookup.')) return;
+    try{
+      await apiPost({action:'deleteContact', id});
+      toast('Contact deleted');
+      $('contact-overlay').classList.remove('open');
+      await loadAll();
+    }catch(err){ toast('Delete failed: '+err.message, true); }
+  });
+
+  // ---------- Settings ----------
+  $('script-url-input').value = SCRIPT_URL;
+  $('save-url-btn').addEventListener('click', ()=>{
+    SCRIPT_URL = $('script-url-input').value.trim();
+    localStorage.setItem('sessionlog_script_url', SCRIPT_URL);
+    toast('Saved');
+    loadAll();
+  });
+  $('test-url-btn').addEventListener('click', async ()=>{
+    const url = $('script-url-input').value.trim();
+    if(!url){ toast('Enter a URL first', true); return; }
+    SCRIPT_URL = url;
+    try{
+      await apiGet('list');
+      setConnStatus(true, 'Connection successful');
+      toast('Connected successfully');
+    }catch(err){
+      setConnStatus(false, 'Connection failed: '+err.message);
+      toast('Connection failed', true);
+    }
+  });
+
+  // ---------- Init ----------
+  loadAll();
+})();
+</script>
+</body>
+</html>
